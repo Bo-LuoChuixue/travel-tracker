@@ -1,5 +1,6 @@
 require('dotenv').config();
 const express = require('express');
+const helmet = require('helmet');
 const bcrypt = require('bcryptjs');
 const jwt = require('jsonwebtoken');
 const nodemailer = require('nodemailer');
@@ -7,13 +8,17 @@ const path = require('path');
 const db = require('./db');
 
 const app = express();
+// 信任本机 Nginx 反向代理传来的 X-Forwarded-For，这样 req.ip 才是真实客户端 IP（用于登录限流）
+app.set('trust proxy', 'loopback');
+app.use(helmet({ contentSecurityPolicy: false }));
 app.use(express.json({ limit: '1mb'}));
 app.use(express.static(path.join(__dirname, 'public')));
 
 const PORT = parseInt(process.env.PORT || '3000', 10);
-const JWT_SECRET = process.env.JWT_SECRET || 'dev-secret-change-me';
-if (!process.env.JWT_SECRET) {
-console.warn('[警告] 未设置 JWT_SECRET 环境变量，使用开发默认值，生产环境请务必设置！');
+const JWT_SECRET = process.env.JWT_SECRET;
+if (!JWT_SECRET) {
+  console.error('[错误] 未设置 JWT_SECRET 环境变量，服务拒绝启动。请在 .env 中设置一个随机长字符串。');
+  process.exit(1);
 }
 const CODE_TTL_MS = 15 * 60 * 1000; // 验证码 15 分钟有效
 const JWT_EXPIRES = '7d';
@@ -196,6 +201,43 @@ codeRequests.set(email, list);
 return true;
 }
 
+// ---------- 登录限流（内存） ----------
+// 同一 IP + 邮箱：10 分钟内连续失败 10 次后锁定 10 分钟，登录成功清零。
+// 键里同时带 IP 和邮箱，避免一个邮箱被恶意锁定后波及他人，也避免单 IP 的误伤面过大。
+const loginAttempts = new Map(); // key(ip|email) -> { count, firstAt, lockedUntil }
+const LOGIN_MAX_FAILS = 10;
+const LOGIN_WINDOW_MS = 10 * 60 * 1000;
+const LOGIN_LOCK_MS = 10 * 60 * 1000;
+function loginRateKey(req, email) {
+  const ip = req.ip || (req.socket && req.socket.remoteAddress) || '';
+  return ip + '|' + String(email || '').toLowerCase();
+}
+function checkLoginRateLimit(req, email) {
+  const now = Date.now();
+  const rec = loginAttempts.get(loginRateKey(req, email));
+  if (!rec) return true;
+  if (rec.lockedUntil && now < rec.lockedUntil) return false;
+  if (now - rec.firstAt > LOGIN_WINDOW_MS) {
+    loginAttempts.delete(loginRateKey(req, email));
+    return true;
+  }
+  return true;
+}
+function recordLoginFail(req, email) {
+  const key = loginRateKey(req, email);
+  const now = Date.now();
+  const rec = loginAttempts.get(key);
+  if (!rec || now - rec.firstAt > LOGIN_WINDOW_MS) {
+    loginAttempts.set(key, { count: 1, firstAt: now, lockedUntil: 0 });
+    return;
+  }
+  rec.count += 1;
+  if (rec.count >= LOGIN_MAX_FAILS) rec.lockedUntil = now + LOGIN_LOCK_MS;
+}
+function clearLoginAttempts(req, email) {
+  loginAttempts.delete(loginRateKey(req, email));
+}
+
 // ---------- 工具 ----------
 function isValidEmail(email) {
 return typeof email === 'string' && /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(email);
@@ -240,6 +282,20 @@ if (Date.now() > row.expires_at) return { ok: false, error: '验证码已过期�
 db.prepare('UPDATE verification_codes SET used = 1 WHERE id =?').run(row.id);
 return { ok: true};
 }
+
+// ---------- 验证码定时清理 ----------
+// 删掉已使用或已过期的验证码，防止 verification_codes 表无限增长。
+// 启动时清一次，之后每小时清一次。
+function cleanupVerificationCodes() {
+  try {
+    const info = db.prepare('DELETE FROM verification_codes WHERE used = 1 OR expires_at < ?').run(Date.now());
+    if (info.changes > 0) console.log(`[验证码清理] 已删除 ${info.changes} 条过期/已用验证码`);
+  } catch (e) {
+    console.error('[验证码清理] 失败：', e.message);
+  }
+}
+cleanupVerificationCodes();
+setInterval(cleanupVerificationCodes, 60 * 60 * 1000);
 
 // ---------- JWT 鉴权中间件 ----------
 function authMiddleware(req, res, next) {
@@ -338,12 +394,21 @@ app.post('/api/auth/login', async (req, res) => {
 const { email, password} = req.body || {};
 if (!isValidEmail(email) || typeof password!== 'string')
 return res.status(400).json({ ok: false, error: '请填写邮箱和密码'});
+if (!checkLoginRateLimit(req, email))
+return res.status(429).json({ ok: false, error: '登录失败次数过多，请 10 分钟后再试'});
 const user = db.prepare('SELECT * FROM users WHERE email =?').get(email);
-if (!user) return res.status(400).json({ ok: false, error: '邮箱或密码不正确'});
+if (!user) {
+  recordLoginFail(req, email);
+  return res.status(400).json({ ok: false, error: '邮箱或密码不正确'});
+}
 if (user.email_verified!== 1)
 return res.status(403).json({ ok: false, error: '邮箱尚未验证，请先完成验证'});
 const match = await bcrypt.compare(password, user.password_hash);
-if (!match) return res.status(400).json({ ok: false, error: '邮箱或密码不正确'});
+if (!match) {
+  recordLoginFail(req, email);
+  return res.status(400).json({ ok: false, error: '邮箱或密码不正确'});
+}
+clearLoginAttempts(req, email);
 const token = jwt.sign({ id: user.id, email: user.email, is_admin: user.is_admin === 1}, JWT_SECRET, { expiresIn: JWT_EXPIRES});
 return res.json({ ok: true, token, user: { id: user.id, email: user.email, name: user.name, is_admin: user.is_admin === 1}});
 });
