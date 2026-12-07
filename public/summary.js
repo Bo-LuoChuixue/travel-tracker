@@ -114,7 +114,7 @@
       $('sum-airline-note').textContent = `这一年坐了 ${s.topAirline.count} 次`;
     } else {
       $('sum-airline').textContent = '—';
-      $('sum-airline-note').textContent = '这一年没有坐飞机';
+      $('sum-airline-note').textContent = '这一年没有航班';
     }
     // 年度标签
     $('sum-persona').textContent = s.persona || '轻装行者';

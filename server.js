@@ -998,14 +998,14 @@ async function sendYearlySummaryForYear(year) {
     const link = 'https://travel.52sxx99.cc.cd/summary.html?token=' + encodeURIComponent(token) + '&year=' + encodeURIComponent(y);
     const subject = `我的轨迹 · ${y} 年度总结`;
     const text =
-      `你好${user.name ? '，' + user.name : ''}！\n\n你的 ${y} 年旅行总结出炉了：全年共 ${summary.total} 趟行程（飞机 ${summary.flights} 趟、火车 ${summary.trains} 趟），总里程约 ${summary.totalKm} 公里。\n\n打开查看完整总结：${link}\n\n链接一年内有效，仅本人可看。\n\n—— 我的轨迹`;
+      `你好${user.name ? '，' + user.name : ''}！\n\n你的 ${y} 年旅行总结出炉了：全年共 ${summary.total} 趟行程（航班 ${summary.flights} 趟、铁路 ${summary.trains} 趟），总里程约 ${summary.totalKm} 公里。\n\n打开查看完整总结：${link}\n\n链接一年内有效，仅本人可看。\n\n—— 我的轨迹`;
     const html =
       `<div style="font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,'Helvetica Neue',Arial,sans-serif;max-width:560px;margin:0 auto;padding:24px;color:#222;">` +
       `<h1 style="font-size:24px;margin:0 0 8px;">${y} 年，你走了多远？</h1>` +
       `<p style="color:#666;margin:0 0 20px;">你好${user.name ? '，' + user.name : ''}！你的 ${y} 年旅行总结出炉了。</p>` +
       `<div style="background:#f4f6fb;border-radius:16px;padding:20px;margin-bottom:20px;">` +
       `<p style="font-size:32px;font-weight:800;margin:0;">${summary.total} <span style="font-size:16px;font-weight:400;">趟行程</span></p>` +
-      `<p style="margin:8px 0 0;color:#555;">✈️ 飞机 ${summary.flights} 趟 · 🚄 火车 ${summary.trains} 趟</p>` +
+      `<p style="margin:8px 0 0;color:#555;">✈️ 航班 ${summary.flights} 趟 · 🚄 铁路 ${summary.trains} 趟</p>` +
       `<p style="margin:4px 0 0;color:#555;">总里程约 ${summary.totalKm} 公里（直线距离）</p>` +
       `</div>` +
       `<a href="${link}" style="display:inline-block;background:#6c5ce7;color:#fff;text-decoration:none;font-size:17px;font-weight:700;padding:14px 28px;border-radius:999px;">打开我的 ${y} 年度总结</a>` +
