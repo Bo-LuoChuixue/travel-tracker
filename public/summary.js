@@ -35,6 +35,14 @@
     if (isNaN(d)) return iso;
     return `${d.getFullYear()}年${d.getMonth() + 1}月${d.getDate()}日`;
   }
+  // 日期 + 具体时间：“2026年2月8日 08:30”
+  function fmtDateTime(iso) {
+    if (!iso) return '';
+    const d = new Date(iso);
+    if (isNaN(d)) return iso;
+    const pad = (n) => String(n).padStart(2, '0');
+    return `${d.getFullYear()}年${d.getMonth() + 1}月${d.getDate()}日 ${pad(d.getHours())}:${pad(d.getMinutes())}`;
+  }
   function fmtTrip(t) {
     if (!t) return '';
     const icon = t.type === 'flight' ? '✈️' : '🚄';
@@ -87,10 +95,10 @@
     }
     // 最早 / 最晚行程
     $('sum-first').innerHTML = s.firstTrip
-      ? `<span class="sum-fl-label">最早一趟 · ${escapeHtml(fmtDateShort(s.firstTrip.depTime))}</span><span class="sum-fl-route">${escapeHtml(fmtTrip(s.firstTrip))}</span>`
+      ? `<span class="sum-fl-label">最早一趟 · ${escapeHtml(fmtDateTime(s.firstTrip.depTime))}</span><span class="sum-fl-route">${escapeHtml(fmtTrip(s.firstTrip))}</span>`
       : '<span class="sum-fl-label">最早一趟</span><span class="sum-fl-route">暂无行程</span>';
     $('sum-last').innerHTML = s.lastTrip
-      ? `<span class="sum-fl-label">最晚一趟 · ${escapeHtml(fmtDateShort(s.lastTrip.depTime))}</span><span class="sum-fl-route">${escapeHtml(fmtTrip(s.lastTrip))}</span>`
+      ? `<span class="sum-fl-label">最晚一趟 · ${escapeHtml(fmtDateTime(s.lastTrip.depTime))}</span><span class="sum-fl-route">${escapeHtml(fmtTrip(s.lastTrip))}</span>`
       : '<span class="sum-fl-label">最晚一趟</span><span class="sum-fl-route">暂无行程</span>';
     // 最忙月份
     if (s.busiestMonth) {
