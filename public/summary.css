@@ -1,0 +1,128 @@
+/* 我的轨迹 — 年度总结页样式（QQ 音乐年度报告风格：深色渐变 + 彩色卡片 + 大数字） */
+* { box-sizing: border-box; }
+html, body { margin: 0; padding: 0; }
+body {
+  font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", sans-serif;
+  color: #fff;
+  background: #0d0b1e;
+  min-height: 100vh;
+}
+.summary-root {
+  max-width: 560px;
+  margin: 0 auto;
+  padding: 28px 18px 48px;
+  background: linear-gradient(180deg, #1b0b2e 0%, #141031 34%, #0b1e3a 68%, #0d0b1e 100%);
+  min-height: 100vh;
+}
+.summary-loading, .summary-error {
+  text-align: center;
+  padding: 40vh 20px 0;
+  font-size: 16px;
+  color: rgba(255, 255, 255, 0.75);
+}
+.summary-error { color: #ffb3c1; }
+.hidden { display: none !important; }
+
+/* 顶部 */
+.sum-hero { text-align: center; padding: 28px 8px 8px; }
+.sum-year {
+  margin: 0;
+  font-size: 20px;
+  font-weight: 700;
+  letter-spacing: 6px;
+  color: #ffd166;
+}
+.sum-title {
+  margin: 6px 0 0;
+  font-size: 52px;
+  font-weight: 900;
+  line-height: 1.1;
+  background: linear-gradient(90deg, #ff6b9d, #ffd166, #4cc9f0);
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+}
+.sum-name { margin: 10px 0 0; font-size: 15px; color: rgba(255, 255, 255, 0.75); }
+
+/* 卡片：彩色渐变 + 圆角 + 液态玻璃质感 */
+.sum-card {
+  margin-top: 18px;
+  padding: 22px 20px;
+  border-radius: 24px;
+  background: linear-gradient(135deg, rgba(255, 255, 255, 0.16), rgba(255, 255, 255, 0.05));
+  border: 1px solid rgba(255, 255, 255, 0.16);
+  backdrop-filter: blur(14px);
+  -webkit-backdrop-filter: blur(14px);
+  box-shadow: 0 10px 32px rgba(0, 0, 0, 0.35);
+}
+.sum-card h2 {
+  margin: 0 0 14px;
+  font-size: 17px;
+  font-weight: 800;
+  letter-spacing: 1px;
+  color: rgba(255, 255, 255, 0.92);
+}
+.sum-card-overview { background: linear-gradient(135deg, #7b2ff7, #3a1c71); }
+.sum-card-km { background: linear-gradient(135deg, #ff6b9d, #c9184a); }
+.sum-card-time { background: linear-gradient(135deg, #4361ee, #4cc9f0); }
+.sum-card-places { background: linear-gradient(135deg, #f77f00, #fcbf49); }
+.sum-card-routes { background: linear-gradient(135deg, #06d6a0, #118ab2); }
+.sum-card-firstlast { background: linear-gradient(135deg, #8338ec, #3a86ff); }
+.sum-card-month { background: linear-gradient(135deg, #ef476f, #ffd166); }
+.sum-card-airline { background: linear-gradient(135deg, #118ab2, #073b4c); }
+.sum-card-persona { background: linear-gradient(135deg, #ff006e, #8338ec); text-align: center; }
+
+/* 大数字 */
+.sum-big-row { display: flex; gap: 12px; }
+.sum-big { flex: 1; text-align: center; }
+.sum-num {
+  display: block;
+  font-size: 44px;
+  font-weight: 900;
+  line-height: 1.1;
+}
+.sum-label { display: block; margin-top: 6px; font-size: 13px; color: rgba(255, 255, 255, 0.8); }
+.sum-hero-num {
+  margin: 0;
+  font-size: 48px;
+  font-weight: 900;
+  line-height: 1.1;
+}
+.sum-hero-num-sm { font-size: 34px; }
+.sum-unit { font-size: 20px; font-weight: 700; }
+.sum-note { margin: 10px 0 0; font-size: 14px; color: rgba(255, 255, 255, 0.82); }
+.sum-persona {
+  margin: 0;
+  font-size: 56px;
+  font-weight: 900;
+  letter-spacing: 2px;
+}
+
+/* 排行榜 */
+.sum-rank { margin: 0; padding: 0; list-style: none; }
+.sum-rank li {
+  display: flex;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 10px 2px;
+  border-bottom: 1px solid rgba(255, 255, 255, 0.18);
+  font-size: 15px;
+}
+.sum-rank li:last-child { border-bottom: none; }
+.sum-rank-name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.sum-rank-count { flex-shrink: 0; font-weight: 800; color: #ffe066; }
+.sum-empty { color: rgba(255, 255, 255, 0.7); }
+
+/* 首末行程 */
+.sum-firstlast { padding: 8px 0; }
+.sum-firstlast + .sum-firstlast { border-top: 1px solid rgba(255, 255, 255, 0.18); }
+.sum-fl-label { display: block; font-size: 13px; color: rgba(255, 255, 255, 0.75); }
+.sum-fl-route { display: block; margin-top: 4px; font-size: 16px; font-weight: 700; }
+
+/* 底部 */
+.sum-footer {
+  margin-top: 26px;
+  text-align: center;
+  font-size: 12px;
+  color: rgba(255, 255, 255, 0.55);
+}

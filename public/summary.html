@@ -1,0 +1,89 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+<title>年度总结 — 我的轨迹</title>
+<link rel="stylesheet" href="summary.css">
+</head>
+<body>
+<div class="summary-root">
+  <div id="summary-loading" class="summary-loading">正在生成你的年度总结…</div>
+  <div id="summary-error" class="summary-error hidden"></div>
+
+  <div id="summary-content" class="hidden">
+    <header class="sum-hero">
+      <p class="sum-year" id="sum-year">2026</p>
+      <h1 class="sum-title">年度总结</h1>
+      <p class="sum-name" id="sum-name"></p>
+    </header>
+
+    <!-- 总览 -->
+    <section class="sum-card sum-card-overview">
+      <h2>这一年，你在路上</h2>
+      <div class="sum-big-row">
+        <div class="sum-big"><span class="sum-num" id="sum-total">0</span><span class="sum-label">总行程</span></div>
+        <div class="sum-big"><span class="sum-num" id="sum-flights">0</span><span class="sum-label">✈️ 飞机</span></div>
+        <div class="sum-big"><span class="sum-num" id="sum-trains">0</span><span class="sum-label">🚄 火车</span></div>
+      </div>
+    </section>
+
+    <!-- 总里程 -->
+    <section class="sum-card sum-card-km">
+      <h2>总里程</h2>
+      <p class="sum-hero-num"><span id="sum-km">0</span><span class="sum-unit"> km</span></p>
+      <p class="sum-note">直线距离 · 飞机 <span id="sum-flight-km">0</span> km / 火车 <span id="sum-train-km">0</span> km</p>
+    </section>
+
+    <!-- 总时长 -->
+    <section class="sum-card sum-card-time">
+      <h2>在路上的时间</h2>
+      <p class="sum-hero-num" id="sum-time">0 分钟</p>
+      <p class="sum-note">飞机 <span id="sum-flight-time">0</span> · 火车 <span id="sum-train-time">0</span></p>
+    </section>
+
+    <!-- 去过的地方 -->
+    <section class="sum-card sum-card-places">
+      <h2>去过的地方 Top 5</h2>
+      <ol class="sum-rank" id="sum-places"></ol>
+    </section>
+
+    <!-- 最常走的航线 -->
+    <section class="sum-card sum-card-routes">
+      <h2>最常走的航线 Top 5</h2>
+      <ol class="sum-rank" id="sum-routes"></ol>
+    </section>
+
+    <!-- 最早 / 最晚 -->
+    <section class="sum-card sum-card-firstlast">
+      <h2>这一年的起点与终点</h2>
+      <div class="sum-firstlast" id="sum-first"></div>
+      <div class="sum-firstlast" id="sum-last"></div>
+    </section>
+
+    <!-- 最忙月份 -->
+    <section class="sum-card sum-card-month">
+      <h2>最忙的一个月</h2>
+      <p class="sum-hero-num" id="sum-month">—</p>
+      <p class="sum-note" id="sum-month-note"></p>
+    </section>
+
+    <!-- 最常坐航司 -->
+    <section class="sum-card sum-card-airline">
+      <h2>最常坐的航司</h2>
+      <p class="sum-hero-num sum-hero-num-sm" id="sum-airline">—</p>
+      <p class="sum-note" id="sum-airline-note"></p>
+    </section>
+
+    <!-- 年度标签 -->
+    <section class="sum-card sum-card-persona">
+      <h2>你的年度标签</h2>
+      <p class="sum-persona" id="sum-persona"></p>
+    </section>
+
+    <footer class="sum-footer" id="sum-footer"></footer>
+  </div>
+</div>
+<script src="summary.js"></script>
+</body>
+</html>

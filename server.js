@@ -801,6 +801,287 @@ if (r.type === 'train') { trains = r.n; trainMinutes = Math.round(r.minutes || 0
 return res.json({ ok: true, flights, trains, total: flights + trains, flightMinutes, trainMinutes, totalMinutes: flightMinutes + trainMinutes });
 });
 
+// ---------- 年度总结 ----------
+// 统计口径：按 dep_time 的年份归属；里程是起降点直线距离（haversine 大圆距离）；
+// 时长只计 arr_time 晚于 dep_time 的有效行程；缺坐标/缺时间的行程在对应项里跳过，不报错。
+function haversineKm(lat1, lon1, lat2, lon2) {
+  const R = 6371; // 地球平均半径（km）
+  const toRad = (d) => (d * Math.PI) / 180;
+  const dLat = toRad(lat2 - lat1);
+  const dLon = toRad(lon2 - lon1);
+  const a =
+    Math.sin(dLat / 2) * Math.sin(dLat / 2) +
+    Math.cos(toRad(lat1)) * Math.cos(toRad(lat2)) * Math.sin(dLon / 2) * Math.sin(dLon / 2);
+  return 2 * R * Math.asin(Math.sqrt(a));
+}
+function tripSummaryRow(t) {
+  return {
+    type: t.type,
+    dep: t.dep_name,
+    arr: t.arr_name,
+    depTime: t.dep_time,
+    arrTime: t.arr_time || '',
+    number: t.type === 'flight' ? (t.flight_number || '') : (t.train_number || ''),
+    airline: t.airline || '',
+  };
+}
+function computeYearlySummary(db, userId, year) {
+  const y = String(year);
+  const rows = db
+    .prepare('SELECT * FROM trips WHERE user_id = ? AND substr(dep_time, 1, 4) = ? ORDER BY dep_time ASC, id ASC')
+    .all(userId, y);
+  const user = db.prepare('SELECT name FROM users WHERE id = ?').get(userId);
+  const flights = rows.filter((t) => t.type === 'flight');
+  const trains = rows.filter((t) => t.type === 'train');
+  // 里程：起降点都有有效坐标才计入
+  let flightKm = 0;
+  let trainKm = 0;
+  for (const t of rows) {
+    const la1 = Number(t.dep_lat);
+    const lo1 = Number(t.dep_lon);
+    const la2 = Number(t.arr_lat);
+    const lo2 = Number(t.arr_lon);
+    if (![la1, lo1, la2, lo2].every(Number.isFinite)) continue;
+    const d = haversineKm(la1, lo1, la2, lo2);
+    if (t.type === 'flight') flightKm += d;
+    else if (t.type === 'train') trainKm += d;
+  }
+  // 时长：只计到达晚于出发的有效行程
+  let flightMinutes = 0;
+  let trainMinutes = 0;
+  for (const t of rows) {
+    if (!t.dep_time || !t.arr_time) continue;
+    const ms = new Date(t.arr_time).getTime() - new Date(t.dep_time).getTime();
+    if (!isFinite(ms) || ms <= 0) continue;
+    const m = ms / 60000;
+    if (t.type === 'flight') flightMinutes += m;
+    else if (t.type === 'train') trainMinutes += m;
+  }
+  // 去过的地方：出发 + 到达合并计数
+  const placeCounts = {};
+  for (const t of rows) {
+    for (const name of [t.dep_name, t.arr_name]) {
+      const n = String(name || '').trim();
+      if (!n) continue;
+      placeCounts[n] = (placeCounts[n] || 0) + 1;
+    }
+  }
+  const topPlaces = Object.entries(placeCounts)
+    .map(([name, count]) => ({ name, count }))
+    .sort((a, b) => b.count - a.count || a.name.localeCompare(b.name, 'zh-CN'))
+    .slice(0, 5);
+  // 最常走的航线：出发 → 到达组合计数
+  const routeMap = {};
+  for (const t of rows) {
+    const dep = String(t.dep_name || '').trim();
+    const arr = String(t.arr_name || '').trim();
+    if (!dep || !arr) continue;
+    const key = dep + ' → ' + arr;
+    if (!routeMap[key]) routeMap[key] = { dep, arr, count: 0 };
+    routeMap[key].count += 1;
+  }
+  const topRoutes = Object.values(routeMap)
+    .sort((a, b) => b.count - a.count)
+    .slice(0, 5);
+  // 最忙的月份：按 dep_time 的月份计数
+  const monthCounts = {};
+  for (const t of rows) {
+    const m = parseInt(String(t.dep_time || '').slice(5, 7), 10);
+    if (!m || m < 1 || m > 12) continue;
+    monthCounts[m] = (monthCounts[m] || 0) + 1;
+  }
+  let busiestMonth = null;
+  for (const [m, c] of Object.entries(monthCounts)) {
+    if (!busiestMonth || c > busiestMonth.count) busiestMonth = { month: Number(m), count: c };
+  }
+  // 最常坐的航司：只计有航司名的航班
+  const airlineCounts = {};
+  for (const t of flights) {
+    const a = String(t.airline || '').trim();
+    if (!a) continue;
+    airlineCounts[a] = (airlineCounts[a] || 0) + 1;
+  }
+  let topAirline = null;
+  for (const [a, c] of Object.entries(airlineCounts)) {
+    if (!topAirline || c > topAirline.count) topAirline = { airline: a, count: c };
+  }
+  // 年度标签：按顺序取第一个满足的
+  const total = rows.length;
+  const f = flights.length;
+  const tr = trains.length;
+  let persona = '轻装行者';
+  if (f >= tr * 2 && f >= 5) persona = '空中飞人';
+  else if (tr > f && tr >= 5) persona = '铁道迷';
+  else if (total >= 20) persona = '旅行达人';
+  return {
+    year: Number(y),
+    name: user ? (user.name || '') : '',
+    total,
+    flights: f,
+    trains: tr,
+    totalKm: Math.round(flightKm + trainKm),
+    flightKm: Math.round(flightKm),
+    trainKm: Math.round(trainKm),
+    totalMinutes: Math.round(flightMinutes + trainMinutes),
+    flightMinutes: Math.round(flightMinutes),
+    trainMinutes: Math.round(trainMinutes),
+    topPlaces,
+    topRoutes,
+    firstTrip: rows.length ? tripSummaryRow(rows[0]) : null,
+    lastTrip: rows.length ? tripSummaryRow(rows[rows.length - 1]) : null,
+    busiestMonth,
+    topAirline,
+    placeCount: Object.keys(placeCounts).length,
+    persona,
+  };
+}
+
+// ---------- 年度总结签名链接 ----------
+// 邮件里的链接凭这个 token 打开总结页，不用登录；有效期 365 天；只能看对应用户对应年份的总结。
+const SUMMARY_TOKEN_EXPIRES = '365d';
+function makeSummaryToken(userId, year) {
+  return jwt.sign({ userId, year: Number(year), purpose: 'yearly-summary' }, JWT_SECRET, { expiresIn: SUMMARY_TOKEN_EXPIRES });
+}
+
+// GET /api/summary/:year —— 登录后看自己的年度总结
+app.get('/api/summary/:year', authMiddleware, (req, res) => {
+  const year = parseInt(req.params.year, 10);
+  if (!year || year < 2000 || year > 2100)
+    return res.status(400).json({ ok: false, error: '年份不正确' });
+  try {
+    const summary = computeYearlySummary(db, req.user.id, year);
+    return res.json({ ok: true, summary });
+  } catch (e) {
+    console.error('[年度总结] 查询失败：', e.message);
+    return res.status(500).json({ ok: false, error: '查询年度总结失败' });
+  }
+});
+
+// GET /api/summary-public?token=xxx —— 凭邮件里的签名链接打开，无需登录
+app.get('/api/summary-public', (req, res) => {
+  const token = String(req.query.token || '');
+  if (!token) return res.status(401).json({ ok: false, error: '缺少访问链接，请使用邮件里的链接打开' });
+  let payload;
+  try {
+    payload = jwt.verify(token, JWT_SECRET);
+  } catch (e) {
+    return res.status(401).json({ ok: false, error: '链接已过期或无效，请重新获取' });
+  }
+  if (!payload || payload.purpose !== 'yearly-summary' || !payload.userId || !payload.year)
+    return res.status(401).json({ ok: false, error: '链接无效' });
+  try {
+    const summary = computeYearlySummary(db, payload.userId, payload.year);
+    return res.json({ ok: true, summary });
+  } catch (e) {
+    console.error('[年度总结] 公开查询失败：', e.message);
+    return res.status(500).json({ ok: false, error: '查询年度总结失败' });
+  }
+});
+
+// ---------- 年度总结邮件发送 ----------
+// 给指定年份有行程的每个用户发一封带专属链接的邮件，返回成功发送的邮箱数。
+// 调用方在 sent > 0 时在 settings 里记 yearly_summary_sent_{year}，防重复发送。
+async function sendYearlySummaryForYear(year) {
+  const y = String(year);
+  const transporter = getTransporter();
+  if (!transporter) throw new Error('未配置发件邮箱');
+  const userRows = db
+    .prepare('SELECT DISTINCT user_id FROM trips WHERE substr(dep_time, 1, 4) = ?')
+    .all(y);
+  const c = getMailConfig();
+  let sent = 0;
+  for (const r of userRows) {
+    const user = db.prepare('SELECT id, email, name FROM users WHERE id = ?').get(r.user_id);
+    if (!user || !user.email) continue;
+    const summary = computeYearlySummary(db, user.id, year);
+    const token = makeSummaryToken(user.id, year);
+    const link = 'https://travel.52sxx99.cc.cd/summary.html?token=' + encodeURIComponent(token) + '&year=' + encodeURIComponent(y);
+    const subject = `我的轨迹 · ${y} 年度总结`;
+    const text =
+      `你好${user.name ? '，' + user.name : ''}！\n\n你的 ${y} 年旅行总结出炉了：全年共 ${summary.total} 趟行程（飞机 ${summary.flights} 趟、火车 ${summary.trains} 趟），总里程约 ${summary.totalKm} 公里。\n\n打开查看完整总结：${link}\n\n链接一年内有效，仅本人可看。\n\n—— 我的轨迹`;
+    const html =
+      `<div style="font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,'Helvetica Neue',Arial,sans-serif;max-width:560px;margin:0 auto;padding:24px;color:#222;">` +
+      `<h1 style="font-size:24px;margin:0 0 8px;">${y} 年，你走了多远？</h1>` +
+      `<p style="color:#666;margin:0 0 20px;">你好${user.name ? '，' + user.name : ''}！你的 ${y} 年旅行总结出炉了。</p>` +
+      `<div style="background:#f4f6fb;border-radius:16px;padding:20px;margin-bottom:20px;">` +
+      `<p style="font-size:32px;font-weight:800;margin:0;">${summary.total} <span style="font-size:16px;font-weight:400;">趟行程</span></p>` +
+      `<p style="margin:8px 0 0;color:#555;">✈️ 飞机 ${summary.flights} 趟 · 🚄 火车 ${summary.trains} 趟</p>` +
+      `<p style="margin:4px 0 0;color:#555;">总里程约 ${summary.totalKm} 公里（直线距离）</p>` +
+      `</div>` +
+      `<a href="${link}" style="display:inline-block;background:#6c5ce7;color:#fff;text-decoration:none;font-size:17px;font-weight:700;padding:14px 28px;border-radius:999px;">打开我的 ${y} 年度总结</a>` +
+      `<p style="color:#999;font-size:12px;margin:20px 0 0;">链接一年内有效，仅本人可看。—— 我的轨迹</p>` +
+      `</div>`;
+    try {
+      await transporter.sendMail({ from: c.from || c.user, to: user.email, subject, text, html });
+      sent += 1;
+    } catch (e) {
+      console.error(`[年度总结] 发送给 ${user.email} 失败：`, e.message);
+    }
+  }
+  return { sent };
+}
+function markYearlySummarySent(year) {
+  db.prepare(
+    'INSERT INTO settings (key, value) VALUES (?, ?) ON CONFLICT(key) DO UPDATE SET value = excluded.value'
+  ).run('yearly_summary_sent_' + year, new Date().toISOString().slice(0, 10));
+}
+
+// POST /api/admin/send-yearly-summary —— 管理员手动发送指定年份的总结（不传 year 默认当年）
+app.post('/api/admin/send-yearly-summary', authMiddleware, requireAdmin, async (req, res) => {
+  const body = req.body || {};
+  let year = parseInt(body.year, 10);
+  if (!year) year = new Date().getFullYear();
+  if (year < 2000 || year > 2100)
+    return res.status(400).json({ ok: false, error: '年份不正确' });
+  if (!mailConfigured())
+    return res.status(400).json({ ok: false, error: '未配置发件邮箱，请先在设置里填写 SMTP' });
+  try {
+    const result = await sendYearlySummaryForYear(year);
+    if (result.sent > 0) markYearlySummarySent(year);
+    return res.json({ ok: true, year, sent: result.sent, message: `已发送 ${result.sent} 封 ${year} 年年度总结邮件` });
+  } catch (e) {
+    console.error('[年度总结] 手动发送失败：', e.message);
+    return res.status(500).json({ ok: false, error: '发送失败：' + e.message });
+  }
+});
+
+// ---------- 年度总结自动发送 ----------
+// 每小时检查一次（北京时间）：
+// - 12 月 31 日 12:00 及之后，当年总结还没发过 → 发当年的总结；
+// - 兜底：1 月 1 日检查时，上一年的总结还没发过 → 补发一次（settings 标记防重复）。
+// 用 Intl.DateTimeFormat 按 Asia/Shanghai 时区算北京时间，不依赖服务器本地时区。
+function beijingNow() {
+  const parts = new Intl.DateTimeFormat('zh-CN', {
+    timeZone: 'Asia/Shanghai',
+    year: 'numeric', month: '2-digit', day: '2-digit', hour: '2-digit', hourCycle: 'h23',
+  }).formatToParts(new Date());
+  const get = (t) => Number(parts.find((p) => p.type === t).value);
+  return { year: get('year'), month: get('month'), day: get('day'), hour: get('hour') };
+}
+async function maybeSendYearlySummary() {
+  try {
+    if (!mailConfigured()) return;
+    const bj = beijingNow();
+    let targetYear = null;
+    if (bj.month === 12 && bj.day === 31 && bj.hour >= 12) {
+      targetYear = bj.year; // 当年 12 月 31 日中午后，发当年的总结
+    } else if (bj.month === 1 && bj.day === 1) {
+      targetYear = bj.year - 1; // 1 月 1 日兜底：补发上一年的总结
+    }
+    if (targetYear === null) return;
+    if (getSetting('yearly_summary_sent_' + targetYear)) return; // 已发过
+    const result = await sendYearlySummaryForYear(targetYear);
+    if (result.sent > 0) {
+      markYearlySummarySent(targetYear);
+      console.log(`[年度总结] 已自动发送 ${targetYear} 年总结给 ${result.sent} 位用户`);
+    }
+  } catch (e) {
+    console.error('[年度总结] 自动发送失败：', e.message);
+  }
+}
+maybeSendYearlySummary();
+setInterval(maybeSendYearlySummary, 60 * 60 * 1000);
+
 // ---------- 航司 logo 手动覆盖 ----------
 // 自动匹配（Kiwi）为默认、优先；用户可为某个 IATA 代码指定自定义 logo 图片地址，覆盖自动匹配。
 // 空地址 = 删除覆盖、恢复自动匹配。覆盖按用户隔离。

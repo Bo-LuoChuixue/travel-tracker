@@ -797,6 +797,11 @@
   ['all', 'flight', 'train'].forEach((k) => $('map-view-' + k).classList.toggle('active', k === mapView));
   $('stats-type-flight').addEventListener('click', () => setStatsType('flight'));
   $('stats-type-train').addEventListener('click', () => setStatsType('train'));
+  // 年度总结入口：跳到独立的总结页（当年）；未登录先提示
+  $('view-yearly-summary-btn').addEventListener('click', () => {
+    if (!token) { toast('请先登录'); return; }
+    location.href = 'summary.html?year=' + new Date().getFullYear();
+  });
 
   // ---------- 航班查询：填航班号 + 出发日期，自动查起降机场 ----------
   // 把 "2026-11-15T08:00:00+00:00" 转成 datetime-local 要的 "2026-11-15T08:00"
