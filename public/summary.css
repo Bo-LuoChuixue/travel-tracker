@@ -69,6 +69,9 @@ body {
 .sum-card-routes { background: linear-gradient(135deg, #06d6a0, #118ab2); }
 .sum-card-firstlast { background: linear-gradient(135deg, #8338ec, #3a86ff); }
 .sum-card-month { background: linear-gradient(135deg, #ef476f, #ffd166); }
+.sum-card-cities { background: linear-gradient(135deg, #ff9e00, #ff5400); }
+.sum-card-longest { background: linear-gradient(135deg, #7209b7, #f72585); }
+.sum-card-monthly { background: linear-gradient(135deg, #2ec4b6, #011627); }
 .sum-card-airline { background: linear-gradient(135deg, #118ab2, #073b4c); }
 .sum-card-persona { background: linear-gradient(135deg, #ff006e, #8338ec); text-align: center; }
 
@@ -118,6 +121,13 @@ body {
 .sum-firstlast + .sum-firstlast { border-top: 1px solid rgba(255, 255, 255, 0.18); }
 .sum-fl-label { display: block; font-size: 13px; color: rgba(255, 255, 255, 0.75); }
 .sum-fl-route { display: block; margin-top: 4px; font-size: 16px; font-weight: 700; }
+
+/* 按月分布 */
+.sum-month-bars { display: flex; gap: 6px; align-items: flex-end; padding-top: 6px; }
+.sum-month-bar { flex: 1; display: flex; flex-direction: column; align-items: center; gap: 4px; min-width: 0; }
+.sum-month-bar i { display: block; width: 100%; max-width: 24px; border-radius: 4px 4px 0 0; background: rgba(255, 255, 255, 0.55); }
+.sum-month-bar span { font-size: 11px; color: rgba(255, 255, 255, 0.75); }
+.sum-month-bar b { font-size: 12px; }
 
 /* 底部 */
 .sum-footer {

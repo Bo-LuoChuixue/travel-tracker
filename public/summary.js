@@ -65,6 +65,7 @@
     $('sum-km').textContent = Number(s.totalKm || 0).toLocaleString('zh-CN');
     $('sum-flight-km').textContent = Number(s.flightKm || 0).toLocaleString('zh-CN');
     $('sum-train-km').textContent = Number(s.trainKm || 0).toLocaleString('zh-CN');
+    $('sum-cities').textContent = s.citiesVisited || 0;
     $('sum-time').textContent = fmtMinutes(s.totalMinutes);
     $('sum-flight-time').textContent = fmtMinutes(s.flightMinutes);
     $('sum-train-time').textContent = fmtMinutes(s.trainMinutes);
@@ -93,6 +94,14 @@
     } else {
       routes.innerHTML = '<li class="sum-empty">这一年还没有走过的航线</li>';
     }
+    // 最长航程
+    if (s.longestFlight) {
+      $('sum-longest').textContent = s.longestFlight.label + ' · ' + Number(s.longestFlight.km || 0).toLocaleString('zh-CN') + ' km';
+      $('sum-longest-note').textContent = '这一年飞得最远的一程';
+    } else {
+      $('sum-longest').textContent = '—';
+      $('sum-longest-note').textContent = '这一年没有航班';
+    }
     // 最早 / 最晚行程
     $('sum-first').innerHTML = s.firstTrip
       ? `<span class="sum-fl-label">最早一趟 · ${escapeHtml(fmtDateTime(s.firstTrip.depTime))}</span><span class="sum-fl-route">${escapeHtml(fmtTrip(s.firstTrip))}</span>`
@@ -107,6 +116,20 @@
     } else {
       $('sum-month').textContent = '—';
       $('sum-month-note').textContent = '这一年还没有行程';
+    }
+    // 按月分布
+    const monthly = $('sum-monthly');
+    const months = Array.isArray(s.monthly) ? s.monthly : [];
+    if (months.length === 12) {
+      const maxM = Math.max(1, ...months);
+      monthly.innerHTML = months
+        .map(
+          (n, i) =>
+            `<div class="sum-month-bar"><i style="height:${Math.max(n > 0 ? 6 : 2, Math.round((n / maxM) * 72))}px"></i><span>${i + 1}月</span><b>${n}</b></div>`
+        )
+        .join('');
+    } else {
+      monthly.innerHTML = '<span class="sum-empty">暂无按月数据</span>';
     }
     // 最常坐航司
     if (s.topAirline) {

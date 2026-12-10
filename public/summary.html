@@ -35,6 +35,13 @@
       <p class="sum-note">直线距离 · 航班 <span id="sum-flight-km">0</span> km / 铁路 <span id="sum-train-km">0</span> km</p>
     </section>
 
+    <!-- 去过城市 -->
+    <section class="sum-card sum-card-cities">
+      <h2>去过城市</h2>
+      <p class="sum-hero-num"><span id="sum-cities">0</span><span class="sum-unit"> 个</span></p>
+      <p class="sum-note">按城市去重，同一城市多个机场 / 车站只算一次</p>
+    </section>
+
     <!-- 总时长 -->
     <section class="sum-card sum-card-time">
       <h2>在路上的时间</h2>
@@ -54,6 +61,13 @@
       <ol class="sum-rank" id="sum-routes"></ol>
     </section>
 
+    <!-- 最长航程 -->
+    <section class="sum-card sum-card-longest">
+      <h2>最长航程</h2>
+      <p class="sum-hero-num sum-hero-num-sm" id="sum-longest">—</p>
+      <p class="sum-note" id="sum-longest-note"></p>
+    </section>
+
     <!-- 最早 / 最晚 -->
     <section class="sum-card sum-card-firstlast">
       <h2>这一年的起点与终点</h2>
@@ -66,6 +80,12 @@
       <h2>最忙的一个月</h2>
       <p class="sum-hero-num" id="sum-month">—</p>
       <p class="sum-note" id="sum-month-note"></p>
+    </section>
+
+    <!-- 按月分布 -->
+    <section class="sum-card sum-card-monthly">
+      <h2>按月分布</h2>
+      <div class="sum-month-bars" id="sum-monthly"></div>
     </section>
 
     <!-- 最常坐航司 -->

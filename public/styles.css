@@ -247,6 +247,8 @@ body.dark .rank-num { background: rgba(255, 255, 255, 0.15); }
 .rank-item:nth-child(3) .rank-num { background: #e0a878; color: #5b2f00; }
 .rank-name { flex: 1; min-width: 0; font-weight: 600; }
 .rank-count { flex: none; color: var(--text-soft); font-size: 13px; }
+.stats-line { font-size: 14px; padding: 2px 10px; margin: 0; color: var(--text-soft); }
+.stats-line span { font-weight: 700; color: var(--text); }
 
 /* 图层切换（Leaflet 自带控件，右上角小图标） */
 .leaflet-control-layers {

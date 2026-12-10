@@ -5,6 +5,7 @@ const bcrypt = require('bcryptjs');
 const jwt = require('jsonwebtoken');
 const nodemailer = require('nodemailer');
 const path = require('path');
+const fs = require('fs');
 const db = require('./db');
 
 const app = express();
@@ -785,20 +786,110 @@ if (info.changes === 0) return res.status(404).json({ ok: false, error: '行程�
 return res.json({ ok: true, message: '已删除'});
 });
 
-app.get('/api/stats', authMiddleware, (req, res) => {
-// 乘机/乘车次数 + 总时长（分钟）：时长只累计到达晚于出发的有效行程，缺失或无效时间按 0 计
-const rows = db
-.prepare(`SELECT type, COUNT(*) AS n, COALESCE(SUM(CASE WHEN arr_time IS NOT NULL AND arr_time <> '' AND dep_time IS NOT NULL AND dep_time <> '' AND arr_time > dep_time THEN (julianday(arr_time) - julianday(dep_time)) * 1440 ELSE 0 END), 0) AS minutes FROM trips WHERE user_id = ? GROUP BY type`)
-.all(req.user.id);
-let flights = 0;
-let trains = 0;
-let flightMinutes = 0;
-let trainMinutes = 0;
-for (const r of rows) {
-if (r.type === 'flight') { flights = r.n; flightMinutes = Math.round(r.minutes || 0); }
-if (r.type === 'train') { trains = r.n; trainMinutes = Math.round(r.minutes || 0); }
+// ---------- 统计：机场/车站城市表 + 汇总 ----------
+// 城市按机场代码 / 站名查城市表；查不到用名字本身。国家不单独统计：库里的机场车站都在中国（含港澳台），没有国家字段。
+// haversineKm 在下面年度总结一节定义（函数声明会提升，运行时可用）。
+let AIRPORTS = [];
+let STATIONS = [];
+try { AIRPORTS = JSON.parse(fs.readFileSync(path.join(__dirname, 'public', 'airports.json'), 'utf8')); } catch (e) { AIRPORTS = []; }
+try { STATIONS = JSON.parse(fs.readFileSync(path.join(__dirname, 'public', 'stations.json'), 'utf8')); } catch (e) { STATIONS = []; }
+const AIRPORT_CITY = {};
+AIRPORTS.forEach((a) => { if (a && a.code) AIRPORT_CITY[String(a.code).toUpperCase()] = a.city || ''; });
+const STATION_CITY = {};
+STATIONS.forEach((s) => { if (s && s.name) STATION_CITY[s.name] = s.city || ''; });
+// 去掉名字末尾的“ (CODE)”；火车站名库里本来就没有“站”字
+function cleanPlaceName(name) {
+return String(name || '').replace(/\s*\([A-Za-z0-9]{2,4}\)\s*$/, '').trim();
 }
-return res.json({ ok: true, flights, trains, total: flights + trains, flightMinutes, trainMinutes, totalMinutes: flightMinutes + trainMinutes });
+// 行程端点对应的城市：航班按机场代码查城市表，火车按站名查城市表，查不到用名字本身
+function cityOf(t, isDep) {
+const code = String(isDep ? t.dep_code || '' : t.arr_code || '').trim().toUpperCase();
+const name = isDep ? t.dep_name : t.arr_name;
+if (t.type === 'flight') return AIRPORT_CITY[code] || cleanPlaceName(name);
+return STATION_CITY[name] || cleanPlaceName(name);
+}
+// 路线按城市显示：成都 → 北京
+function routeLabel(t) {
+return cityOf(t, true) + ' → ' + cityOf(t, false);
+}
+function tripMinutes(t) {
+if (!t.arr_time || !t.dep_time || !(t.arr_time > t.dep_time)) return 0;
+const ms = new Date(t.arr_time).getTime() - new Date(t.dep_time).getTime();
+return Number.isFinite(ms) && ms > 0 ? ms / 60000 : 0;
+}
+// 对一组行程算汇总：次数、时长、里程、去过城市、最长航程、最常走的路线、按月分布
+function summarizeTrips(list) {
+const s = { flights: 0, trains: 0, flightMinutes: 0, trainMinutes: 0, flightKm: 0, trainKm: 0, cities: new Set(), longestFlight: null, topFlightRoute: null, topTrainRoute: null, monthly: new Array(12).fill(0) };
+const flightRoutes = {};
+const trainRoutes = {};
+for (const t of list) {
+const min = tripMinutes(t);
+// 缺坐标的行程不计里程：haversineKm 对 null/缺失坐标会返回 NaN，不能直接累加
+const rawKm = haversineKm(t.dep_lat, t.dep_lon, t.arr_lat, t.arr_lon);
+const km = Number.isFinite(rawKm) ? rawKm : 0;
+const m = parseInt(String(t.dep_time || '').slice(5, 7), 10);
+if (m >= 1 && m <= 12) s.monthly[m - 1]++;
+const c1 = cityOf(t, true);
+const c2 = cityOf(t, false);
+if (c1) s.cities.add(c1);
+if (c2) s.cities.add(c2);
+const label = routeLabel(t);
+if (t.type === 'flight') {
+s.flights++;
+s.flightMinutes += min;
+s.flightKm += km;
+if (km > 0 && (!s.longestFlight || km > s.longestFlight.km)) s.longestFlight = { label, km: Math.round(km) };
+flightRoutes[label] = (flightRoutes[label] || 0) + 1;
+} else if (t.type === 'train') {
+s.trains++;
+s.trainMinutes += min;
+s.trainKm += km;
+trainRoutes[label] = (trainRoutes[label] || 0) + 1;
+}
+}
+const pickTop = (map) => {
+let best = null;
+for (const [label, n] of Object.entries(map)) {
+if (!best || n > best.n || (n === best.n && label.localeCompare(best.label, 'zh-CN') < 0)) best = { label, n };
+}
+return best;
+};
+s.topFlightRoute = pickTop(flightRoutes);
+s.topTrainRoute = pickTop(trainRoutes);
+const topRoute = s.topFlightRoute && s.topTrainRoute
+? (s.topFlightRoute.n >= s.topTrainRoute.n ? s.topFlightRoute : s.topTrainRoute)
+: (s.topFlightRoute || s.topTrainRoute);
+return {
+flights: s.flights,
+trains: s.trains,
+total: s.flights + s.trains,
+flightMinutes: Math.round(s.flightMinutes),
+trainMinutes: Math.round(s.trainMinutes),
+totalMinutes: Math.round(s.flightMinutes + s.trainMinutes),
+flightKm: Math.round(s.flightKm),
+trainKm: Math.round(s.trainKm),
+totalKm: Math.round(s.flightKm + s.trainKm),
+citiesVisited: s.cities.size,
+longestFlight: s.longestFlight,
+topFlightRoute: s.topFlightRoute,
+topTrainRoute: s.topTrainRoute,
+topRoute,
+monthly: s.monthly,
+};
+}
+
+app.get('/api/stats', authMiddleware, (req, res) => {
+const trips = db.prepare('SELECT * FROM trips WHERE user_id = ?').all(req.user.id);
+const all = summarizeTrips(trips);
+const byYear = {};
+for (const t of trips) {
+const y = String(t.dep_time || '').slice(0, 4);
+if (!/^\d{4}$/.test(y)) continue;
+(byYear[y] = byYear[y] || []).push(t);
+}
+const years = {};
+for (const [y, list] of Object.entries(byYear)) years[y] = summarizeTrips(list);
+return res.json({ ok: true, ...all, years });
 });
 
 // ---------- 年度总结 ----------
@@ -894,6 +985,27 @@ function computeYearlySummary(db, userId, year) {
   for (const [m, c] of Object.entries(monthCounts)) {
     if (!busiestMonth || c > busiestMonth.count) busiestMonth = { month: Number(m), count: c };
   }
+  // 去过城市（按城市去重，不是按机场/站名）、最长航程、按月分布
+  const cities = new Set();
+  let longestFlight = null;
+  const monthly = new Array(12).fill(0);
+  for (const t of rows) {
+    const c1 = cityOf(t, true);
+    const c2 = cityOf(t, false);
+    if (c1) cities.add(c1);
+    if (c2) cities.add(c2);
+    const m = parseInt(String(t.dep_time || '').slice(5, 7), 10);
+    if (m >= 1 && m <= 12) monthly[m - 1]++;
+    if (t.type === 'flight') {
+      const la1 = Number(t.dep_lat);
+      const lo1 = Number(t.dep_lon);
+      const la2 = Number(t.arr_lat);
+      const lo2 = Number(t.arr_lon);
+      if (![la1, lo1, la2, lo2].every(Number.isFinite)) continue;
+      const d = haversineKm(la1, lo1, la2, lo2);
+      if (d > 0 && (!longestFlight || d > longestFlight.km)) longestFlight = { label: routeLabel(t), km: Math.round(d) };
+    }
+  }
   // 最常坐的航司：只计有航司名的航班
   const airlineCounts = {};
   for (const t of flights) {
@@ -932,6 +1044,9 @@ function computeYearlySummary(db, userId, year) {
     busiestMonth,
     topAirline,
     placeCount: Object.keys(placeCounts).length,
+    citiesVisited: cities.size,
+    longestFlight,
+    monthly,
     persona,
   };
 }
@@ -997,8 +1112,9 @@ async function sendYearlySummaryForYear(year) {
     const token = makeSummaryToken(user.id, year);
     const link = 'https://travel.52sxx99.cc.cd/summary.html?token=' + encodeURIComponent(token) + '&year=' + encodeURIComponent(y);
     const subject = `我的轨迹 · ${y} 年度总结`;
+    const longestText = summary.longestFlight ? `${summary.longestFlight.label}，${summary.longestFlight.km} 公里` : '暂无';
     const text =
-      `你好${user.name ? '，' + user.name : ''}！\n\n你的 ${y} 年旅行总结出炉了：全年共 ${summary.total} 趟行程（航班 ${summary.flights} 趟、铁路 ${summary.trains} 趟），总里程约 ${summary.totalKm} 公里。\n\n打开查看完整总结：${link}\n\n链接一年内有效，仅本人可看。\n\n—— 我的轨迹`;
+      `你好${user.name ? '，' + user.name : ''}！\n\n你的 ${y} 年旅行总结出炉了：全年共 ${summary.total} 趟行程（航班 ${summary.flights} 趟、铁路 ${summary.trains} 趟），总里程约 ${summary.totalKm} 公里，去过 ${summary.citiesVisited} 个城市，最长一程 ${longestText}。\n\n打开查看完整总结：${link}\n\n链接一年内有效，仅本人可看。\n\n—— 我的轨迹`;
     const html =
       `<div style="font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,'Helvetica Neue',Arial,sans-serif;max-width:560px;margin:0 auto;padding:24px;color:#222;">` +
       `<h1 style="font-size:24px;margin:0 0 8px;">${y} 年，你走了多远？</h1>` +
@@ -1007,6 +1123,7 @@ async function sendYearlySummaryForYear(year) {
       `<p style="font-size:32px;font-weight:800;margin:0;">${summary.total} <span style="font-size:16px;font-weight:400;">趟行程</span></p>` +
       `<p style="margin:8px 0 0;color:#555;">✈️ 航班 ${summary.flights} 趟 · 🚄 铁路 ${summary.trains} 趟</p>` +
       `<p style="margin:4px 0 0;color:#555;">总里程约 ${summary.totalKm} 公里（直线距离）</p>` +
+      `<p style="margin:4px 0 0;color:#555;">去过 ${summary.citiesVisited} 个城市 · 最长一程 ${longestText}</p>` +
       `</div>` +
       `<a href="${link}" style="display:inline-block;background:#6c5ce7;color:#fff;text-decoration:none;font-size:17px;font-weight:700;padding:14px 28px;border-radius:999px;">打开我的 ${y} 年度总结</a>` +
       `<p style="color:#999;font-size:12px;margin:20px 0 0;">链接一年内有效，仅本人可看。—— 我的轨迹</p>` +

@@ -198,11 +198,21 @@
       <button class="type-btn active" type="button" id="stats-type-flight">✈️ 飞行</button>
       <button class="type-btn" type="button" id="stats-type-train">🚄 火车</button>
     </div>
+    <div class="stats-row">
+      <div class="stat"><span class="stat-num" id="stat-total-km">0</span><span class="stat-label">总里程（公里）</span></div>
+      <div class="stat"><span class="stat-num" id="stat-cities">0</span><span class="stat-label">去过城市</span></div>
+    </div>
     <div id="stats-flight" class="stats-group">
       <div class="stats-row">
         <div class="stat"><span class="stat-num" id="stat-flights">0</span><span class="stat-label">乘机次数</span></div>
         <div class="stat"><span class="stat-num stat-num-sm" id="stat-flight-time">0分钟</span><span class="stat-label">乘机时长</span></div>
       </div>
+      <div class="stats-row">
+        <div class="stat"><span class="stat-num stat-num-sm" id="stat-flight-km">0</span><span class="stat-label">飞行里程（公里）</span></div>
+        <div class="stat"><span class="stat-num stat-num-sm" id="stat-flight-time-avg">0分钟</span><span class="stat-label">平均航程时长</span></div>
+      </div>
+      <p class="stats-line">最长航程：<span id="stat-longest-flight">—</span></p>
+      <p class="stats-line">最常飞：<span id="stat-top-flight-route">—</span></p>
       <h3 class="stats-group-title">🏆 去过的机场 Top 10</h3>
       <ol id="airport-rank" class="rank-list"></ol>
     </div>
@@ -211,6 +221,11 @@
         <div class="stat"><span class="stat-num" id="stat-trains">0</span><span class="stat-label">乘车次数</span></div>
         <div class="stat"><span class="stat-num stat-num-sm" id="stat-train-time">0分钟</span><span class="stat-label">乘车时长</span></div>
       </div>
+      <div class="stats-row">
+        <div class="stat"><span class="stat-num stat-num-sm" id="stat-train-km">0</span><span class="stat-label">火车里程（公里）</span></div>
+        <div class="stat"><span class="stat-num stat-num-sm" id="stat-train-time-avg">0分钟</span><span class="stat-label">平均乘车时长</span></div>
+      </div>
+      <p class="stats-line">最常坐：<span id="stat-top-train-route">—</span></p>
       <h3 class="stats-group-title">🏆 去过的车站 Top 10</h3>
       <ol id="station-rank" class="rank-list"></ol>
     </div>

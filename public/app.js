@@ -1320,6 +1320,15 @@
       $('stat-trains').textContent = statsData.trains;
       $('stat-flight-time').textContent = fmtDuration(statsData.flightMinutes);
       $('stat-train-time').textContent = fmtDuration(statsData.trainMinutes);
+      $('stat-total-km').textContent = fmtKm(statsData.totalKm);
+      $('stat-cities').textContent = statsData.citiesVisited;
+      $('stat-flight-km').textContent = fmtKm(statsData.flightKm);
+      $('stat-train-km').textContent = fmtKm(statsData.trainKm);
+      $('stat-flight-time-avg').textContent = fmtDuration(statsData.flights ? statsData.flightMinutes / statsData.flights : 0);
+      $('stat-train-time-avg').textContent = fmtDuration(statsData.trains ? statsData.trainMinutes / statsData.trains : 0);
+      $('stat-longest-flight').textContent = statsData.longestFlight ? statsData.longestFlight.label + ' · ' + fmtKm(statsData.longestFlight.km) + '公里' : '—';
+      $('stat-top-flight-route').textContent = statsData.topFlightRoute ? statsData.topFlightRoute.label + ' × ' + statsData.topFlightRoute.n + '次' : '—';
+      $('stat-top-train-route').textContent = statsData.topTrainRoute ? statsData.topTrainRoute.label + ' × ' + statsData.topTrainRoute.n + '次' : '—';
     }
     renderTrips();
     renderAirportRank();
@@ -1384,6 +1393,10 @@
   }
   function renderStationRank() {
     renderRankList($('station-rank'), topPlaces('train', false), '还没有火车行程。');
+  }
+  // 公里数 → 千分位（不带单位，单位写在 label 里）
+  function fmtKm(km) {
+    return Math.max(0, Math.round(km || 0)).toLocaleString('zh-CN');
   }
 
   async function enterMain() {
