@@ -390,8 +390,8 @@
     drawRoutes(false);
   }
   // ---------- 设置二级入口 ----------
-  // 一级是入口列表（账号 / 外观 / 地图设置 / 注册设置），点进某一项再看内容，左上角返回一级
-  const SETTINGS_SECTIONS = ['account', 'appearance', 'map', 'register'];
+  // 一级是入口列表（账号 / 外观 / 地图设置 / 注册设置 / 年度总结），点进某一项再看内容，左上角返回一级
+  const SETTINGS_SECTIONS = ['account', 'appearance', 'map', 'register', 'summary'];
   function showSettingsMenu() {
     $('settings-menu').classList.remove('hidden');
     SETTINGS_SECTIONS.forEach((n) => $('settings-section-' + n).classList.add('hidden'));
@@ -1410,11 +1410,13 @@
     }
     currentUser = data.user;
     $('settings-user-name').textContent = currentUser.name || currentUser.email;
-    // 管理员专属仅管理员可见：注册设置入口及二级页、一级入口的航班查询 Key、地图设置里的高德 Key
+    // 管理员专属仅管理员可见：注册设置、年度总结入口及二级页、一级入口的航班查询 Key、地图设置里的高德 Key
     // 设置入口本身对所有登录用户开放
     const isAdmin = currentUser.is_admin;
     $('menu-register').classList.toggle('hidden', !isAdmin);
     $('settings-section-register').classList.toggle('hidden', !isAdmin);
+    $('menu-summary').classList.toggle('hidden', !isAdmin);
+    $('settings-section-summary').classList.toggle('hidden', !isAdmin);
     $('settings-flight').classList.toggle('hidden', !isAdmin);
     $('settings-amap').classList.toggle('hidden', !isAdmin);
     showView('main');
@@ -1528,6 +1530,33 @@
     }
     $('settings-ok').textContent = data.message || '测试邮件已发送';
     toast('测试邮件已发送');
+  });
+
+  // 管理员：年度总结发送（测试只发给自己，正式发给所有当年有行程的用户）
+  $('s-summary-year').value = new Date().getFullYear();
+  async function sendYearlySummary(test) {
+    $('summary-error').textContent = '';
+    const year = parseInt($('s-summary-year').value, 10) || new Date().getFullYear();
+    $('summary-ok').textContent = test ? '正在发送测试年度报告…' : '正在发送年度报告…';
+    const res = await fetch('/api/admin/send-yearly-summary', {
+      method: 'POST',
+      headers: authHeaders(),
+      body: JSON.stringify({ year, test }),
+    });
+    const data = await res.json().catch(() => ({ ok: false, error: '服务器返回异常' }));
+    if (!data.ok) {
+      $('summary-ok').textContent = '';
+      $('summary-error').textContent = data.error || '发送失败';
+      return;
+    }
+    $('summary-ok').textContent = data.message || '已发送';
+    toast(test ? '测试年度报告已发送' : '年度报告已发送');
+  }
+  $('summary-test-btn').addEventListener('click', () => sendYearlySummary(true));
+  $('summary-send-all-btn').addEventListener('click', () => {
+    const year = parseInt($('s-summary-year').value, 10) || new Date().getFullYear();
+    if (!confirm(`确定要把 ${year} 年年度报告发给所有当年有行程的用户吗？发出去就收不回了。`)) return;
+    sendYearlySummary(false);
   });
 
   // ---------- 坐标系：两套定位逻辑 ----------

@@ -1094,6 +1094,31 @@ app.get('/api/summary-public', (req, res) => {
 });
 
 // ---------- 年度总结邮件发送 ----------
+// 拼一封某用户某年的年度总结邮件（主题 + 纯文本 + HTML），正式发送和测试发送共用。
+function buildSummaryEmail(user, year) {
+  const y = String(year);
+  const summary = computeYearlySummary(db, user.id, year);
+  const token = makeSummaryToken(user.id, year);
+  const link = 'https://travel.52sxx99.cc.cd/summary.html?token=' + encodeURIComponent(token) + '&year=' + encodeURIComponent(y);
+  const subject = `我的轨迹 · ${y} 年度总结`;
+  const longestText = summary.longestFlight ? `${summary.longestFlight.label}，${summary.longestFlight.km} 公里` : '暂无';
+  const text =
+    `你好${user.name ? '，' + user.name : ''}！\n\n你的 ${y} 年旅行总结出炉了：全年共 ${summary.total} 趟行程（航班 ${summary.flights} 趟、铁路 ${summary.trains} 趟），总里程约 ${summary.totalKm} 公里，去过 ${summary.citiesVisited} 个城市，最长一程 ${longestText}。\n\n打开查看完整总结：${link}\n\n链接一年内有效，仅本人可看。\n\n—— 我的轨迹`;
+  const html =
+    `<div style="font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,'Helvetica Neue',Arial,sans-serif;max-width:560px;margin:0 auto;padding:24px;color:#222;">` +
+    `<h1 style="font-size:24px;margin:0 0 8px;">${y} 年，你走了多远？</h1>` +
+    `<p style="color:#666;margin:0 0 20px;">你好${user.name ? '，' + user.name : ''}！你的 ${y} 年旅行总结出炉了。</p>` +
+    `<div style="background:#f4f6fb;border-radius:16px;padding:20px;margin-bottom:20px;">` +
+    `<p style="font-size:32px;font-weight:800;margin:0;">${summary.total} <span style="font-size:16px;font-weight:400;">趟行程</span></p>` +
+    `<p style="margin:8px 0 0;color:#555;">✈️ 航班 ${summary.flights} 趟 · 🚄 铁路 ${summary.trains} 趟</p>` +
+    `<p style="margin:4px 0 0;color:#555;">总里程约 ${summary.totalKm} 公里（直线距离）</p>` +
+    `<p style="margin:4px 0 0;color:#555;">去过 ${summary.citiesVisited} 个城市 · 最长一程 ${longestText}</p>` +
+    `</div>` +
+    `<a href="${link}" style="display:inline-block;background:#6c5ce7;color:#fff;text-decoration:none;font-size:17px;font-weight:700;padding:14px 28px;border-radius:999px;">打开我的 ${y} 年度总结</a>` +
+    `<p style="color:#999;font-size:12px;margin:20px 0 0;">链接一年内有效，仅本人可看。—— 我的轨迹</p>` +
+    `</div>`;
+  return { subject, text, html };
+}
 // 给指定年份有行程的每个用户发一封带专属链接的邮件，返回成功发送的邮箱数。
 // 调用方在 sent > 0 时在 settings 里记 yearly_summary_sent_{year}，防重复发送。
 async function sendYearlySummaryForYear(year) {
@@ -1108,26 +1133,7 @@ async function sendYearlySummaryForYear(year) {
   for (const r of userRows) {
     const user = db.prepare('SELECT id, email, name FROM users WHERE id = ?').get(r.user_id);
     if (!user || !user.email) continue;
-    const summary = computeYearlySummary(db, user.id, year);
-    const token = makeSummaryToken(user.id, year);
-    const link = 'https://travel.52sxx99.cc.cd/summary.html?token=' + encodeURIComponent(token) + '&year=' + encodeURIComponent(y);
-    const subject = `我的轨迹 · ${y} 年度总结`;
-    const longestText = summary.longestFlight ? `${summary.longestFlight.label}，${summary.longestFlight.km} 公里` : '暂无';
-    const text =
-      `你好${user.name ? '，' + user.name : ''}！\n\n你的 ${y} 年旅行总结出炉了：全年共 ${summary.total} 趟行程（航班 ${summary.flights} 趟、铁路 ${summary.trains} 趟），总里程约 ${summary.totalKm} 公里，去过 ${summary.citiesVisited} 个城市，最长一程 ${longestText}。\n\n打开查看完整总结：${link}\n\n链接一年内有效，仅本人可看。\n\n—— 我的轨迹`;
-    const html =
-      `<div style="font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,'Helvetica Neue',Arial,sans-serif;max-width:560px;margin:0 auto;padding:24px;color:#222;">` +
-      `<h1 style="font-size:24px;margin:0 0 8px;">${y} 年，你走了多远？</h1>` +
-      `<p style="color:#666;margin:0 0 20px;">你好${user.name ? '，' + user.name : ''}！你的 ${y} 年旅行总结出炉了。</p>` +
-      `<div style="background:#f4f6fb;border-radius:16px;padding:20px;margin-bottom:20px;">` +
-      `<p style="font-size:32px;font-weight:800;margin:0;">${summary.total} <span style="font-size:16px;font-weight:400;">趟行程</span></p>` +
-      `<p style="margin:8px 0 0;color:#555;">✈️ 航班 ${summary.flights} 趟 · 🚄 铁路 ${summary.trains} 趟</p>` +
-      `<p style="margin:4px 0 0;color:#555;">总里程约 ${summary.totalKm} 公里（直线距离）</p>` +
-      `<p style="margin:4px 0 0;color:#555;">去过 ${summary.citiesVisited} 个城市 · 最长一程 ${longestText}</p>` +
-      `</div>` +
-      `<a href="${link}" style="display:inline-block;background:#6c5ce7;color:#fff;text-decoration:none;font-size:17px;font-weight:700;padding:14px 28px;border-radius:999px;">打开我的 ${y} 年度总结</a>` +
-      `<p style="color:#999;font-size:12px;margin:20px 0 0;">链接一年内有效，仅本人可看。—— 我的轨迹</p>` +
-      `</div>`;
+    const { subject, text, html } = buildSummaryEmail(user, year);
     try {
       await transporter.sendMail({ from: c.from || c.user, to: user.email, subject, text, html });
       sent += 1;
@@ -1144,6 +1150,8 @@ function markYearlySummarySent(year) {
 }
 
 // POST /api/admin/send-yearly-summary —— 管理员手动发送指定年份的总结（不传 year 默认当年）
+// body.test 为 true 时是测试发送：只把管理员自己的总结发到管理员邮箱预览，不发给其他用户，
+// 也不记 yearly_summary_sent_{year}，不影响 12 月 31 日的自动发送。
 app.post('/api/admin/send-yearly-summary', authMiddleware, requireAdmin, async (req, res) => {
   const body = req.body || {};
   let year = parseInt(body.year, 10);
@@ -1153,6 +1161,16 @@ app.post('/api/admin/send-yearly-summary', authMiddleware, requireAdmin, async (
   if (!mailConfigured())
     return res.status(400).json({ ok: false, error: '未配置发件邮箱，请先在设置里填写 SMTP' });
   try {
+    if (body.test === true) {
+      const admin = db.prepare('SELECT id, email, name FROM users WHERE id = ?').get(req.user.id);
+      if (!admin || !admin.email)
+        return res.status(400).json({ ok: false, error: '管理员账号没有邮箱，无法发送测试邮件' });
+      const transporter = getTransporter();
+      const c = getMailConfig();
+      const { subject, text, html } = buildSummaryEmail(admin, year);
+      await transporter.sendMail({ from: c.from || c.user, to: admin.email, subject: '【测试】' + subject, text, html });
+      return res.json({ ok: true, year, test: true, sent: 1, message: `测试年度报告已发送到 ${admin.email}，请查收（只发给你自己）` });
+    }
     const result = await sendYearlySummaryForYear(year);
     if (result.sent > 0) markYearlySummarySent(year);
     return res.json({ ok: true, year, sent: result.sent, message: `已发送 ${result.sent} 封 ${year} 年年度总结邮件` });

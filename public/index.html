@@ -246,6 +246,7 @@
       <button class="settings-menu-item" type="button" data-section="appearance"><span>🎨 外观</span><span class="settings-menu-chevron">›</span></button>
       <button class="settings-menu-item" type="button" data-section="map"><span>🗺️ 地图设置</span><span class="settings-menu-chevron">›</span></button>
       <button class="settings-menu-item" type="button" data-section="register" id="menu-register"><span>✉️ 注册设置</span><span class="settings-menu-chevron">›</span></button>
+      <button class="settings-menu-item" type="button" data-section="summary" id="menu-summary"><span>📊 年度总结</span><span class="settings-menu-chevron">›</span></button>
       <!-- 航班查询 Key 留在一级入口（仅管理员可见），不动 -->
       <div id="settings-flight" class="settings-flight">
         <label class="field"><span>航班查询 API Key（可选）</span>
@@ -345,6 +346,21 @@
         </div>
       </form>
     </div><!-- /#settings-section-register -->
+    <!-- 二级：年度总结（仅管理员可见） -->
+    <div id="settings-section-summary" class="settings-section hidden">
+      <button class="settings-back" type="button" data-back>‹ 设置</button>
+      <h3>年度总结</h3>
+      <p class="settings-desc">每年 12 月 31 日中午 12 点（北京时间）会自动把当年的旅行总结发给当年有行程的用户。这里可以手动发送：先发一封测试的给自己预览，确认没问题再发给所有用户。测试发送只发给你自己，不影响自动发送。</p>
+      <label class="field"><span>年份</span>
+        <input type="number" id="s-summary-year" min="2000" max="2100" autocomplete="off">
+      </label>
+      <p class="form-error" id="summary-error"></p>
+      <p class="form-ok" id="summary-ok"></p>
+      <div class="settings-actions">
+        <button class="btn btn-ghost" type="button" id="summary-test-btn">发送测试年度报告（只发给我）</button>
+        <button class="btn btn-primary" type="button" id="summary-send-all-btn">发送年度报告给所有用户</button>
+      </div>
+    </div><!-- /#settings-section-summary -->
   </section>
 
   <!-- 底部 Dock -->
