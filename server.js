@@ -980,15 +980,16 @@ function computeYearlySummary(db, userId, year) {
   for (const [m, c] of Object.entries(monthCounts)) {
     if (!busiestMonth || c > busiestMonth.count) busiestMonth = { month: Number(m), count: c };
   }
-  // 去过城市（按城市去重，不是按机场/站名）、最长航程、按月分布
+  // 去过城市（按城市去重，不是按机场/站名；同城多个机场/车站只算一个城市，次数合并）、最长航程、按月分布
   const cities = new Set();
+  const cityCounts = {};
   let longestFlight = null;
   const monthly = new Array(12).fill(0);
   for (const t of rows) {
     const c1 = cityOf(t, true);
     const c2 = cityOf(t, false);
-    if (c1) cities.add(c1);
-    if (c2) cities.add(c2);
+    if (c1) { cities.add(c1); cityCounts[c1] = (cityCounts[c1] || 0) + 1; }
+    if (c2) { cities.add(c2); cityCounts[c2] = (cityCounts[c2] || 0) + 1; }
     const m = parseInt(String(t.dep_time || '').slice(5, 7), 10);
     if (m >= 1 && m <= 12) monthly[m - 1]++;
     if (t.type === 'flight') {
@@ -1054,6 +1055,7 @@ function computeYearlySummary(db, userId, year) {
     topAirline,
     placeCount: Object.keys(placeCounts).length,
     citiesVisited: cities.size,
+    topCities: topOf(cityCounts),
     longestFlight,
     monthly,
     persona,

@@ -65,7 +65,19 @@
     $('sum-km').textContent = Number(s.totalKm || 0).toLocaleString('zh-CN');
     $('sum-flight-km').textContent = Number(s.flightKm || 0).toLocaleString('zh-CN');
     $('sum-train-km').textContent = Number(s.trainKm || 0).toLocaleString('zh-CN');
-    $('sum-cities').textContent = s.citiesVisited || 0;
+    $('sum-cities-note').textContent = '共 ' + (s.citiesVisited || 0) + ' 个';
+    // 去过的城市 Top 5
+    const topCitiesEl = $('sum-top-cities');
+    topCitiesEl.innerHTML = '';
+    if (s.topCities && s.topCities.length) {
+      s.topCities.forEach((p, i) => {
+        const li = document.createElement('li');
+        li.innerHTML = `<span class="sum-rank-name">${i + 1}. ${escapeHtml(p.name)}</span><span class="sum-rank-count">${p.count} 次</span>`;
+        topCitiesEl.appendChild(li);
+      });
+    } else {
+      topCitiesEl.innerHTML = '<li class="sum-empty">这一年还没有去过的城市</li>';
+    }
     $('sum-time').textContent = fmtMinutes(s.totalMinutes);
     $('sum-flight-time').textContent = fmtMinutes(s.flightMinutes);
     $('sum-train-time').textContent = fmtMinutes(s.trainMinutes);
