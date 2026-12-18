@@ -83,6 +83,7 @@
     $('sum-train-time').textContent = fmtMinutes(s.trainMinutes);
 
     // 去过的车站 Top 5
+    $('sum-stations-note').textContent = '共 ' + (s.stationsVisited || 0) + ' 个';
     const stations = $('sum-stations');
     stations.innerHTML = '';
     if (s.topStations && s.topStations.length) {
@@ -95,6 +96,7 @@
       stations.innerHTML = '<li class="sum-empty">这一年还没有去过的车站</li>';
     }
     // 去过的机场 Top 5
+    $('sum-airports-note').textContent = '共 ' + (s.airportsVisited || 0) + ' 个';
     const airports = $('sum-airports');
     airports.innerHTML = '';
     if (s.topAirports && s.topAirports.length) {

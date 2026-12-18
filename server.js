@@ -802,11 +802,21 @@ function cleanPlaceName(name) {
 return String(name || '').replace(/\s*\([A-Za-z0-9]{2,4}\)\s*$/, '').trim();
 }
 // 行程端点对应的城市：航班按机场代码查城市表，火车按站名查城市表，查不到用名字本身
+// 城市按市（地级市）统计：县/县级市/区的站归到所属市；站库里没有的站也在这里补
+const STATION_CITY_OVERRIDE = {
+'都江堰': '成都',
+'青城山': '成都',
+'祁门南': '黄山',
+'黄山北': '黄山',
+'绩溪北': '宣城',
+'景德镇北': '景德镇',
+'无为': '芜湖',
+};
 function cityOf(t, isDep) {
 const code = String(isDep ? t.dep_code || '' : t.arr_code || '').trim().toUpperCase();
 const name = isDep ? t.dep_name : t.arr_name;
 if (t.type === 'flight') return AIRPORT_CITY[code] || cleanPlaceName(name);
-return STATION_CITY[name] || cleanPlaceName(name);
+return STATION_CITY_OVERRIDE[name] || STATION_CITY[name] || cleanPlaceName(name);
 }
 // 路线按城市显示：成都 → 北京
 function routeLabel(t) {
@@ -1049,6 +1059,8 @@ function computeYearlySummary(db, userId, year) {
     trainMinutes: Math.round(trainMinutes),
     topStations,
     topAirports,
+    stationsVisited: Object.keys(stationCounts).length,
+    airportsVisited: Object.keys(airportCounts).length,
     earliestDepTrip: earliestDep ? tripSummaryRow(earliestDep.trip) : null,
     latestDepTrip: latestDep ? tripSummaryRow(latestDep.trip) : null,
     busiestMonth,

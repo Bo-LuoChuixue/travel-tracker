@@ -70,8 +70,8 @@ body {
 .sum-card-firstlast { background: linear-gradient(135deg, #8338ec, #3a86ff); }
 .sum-card-month { background: linear-gradient(135deg, #ef476f, #ffd166); }
 .sum-card-cities { background: linear-gradient(135deg, #ff9e00, #ff5400); }
-.sum-card-cities h2 { margin-bottom: 4px; }
-.sum-card-cities .sum-note { margin: 0 0 8px; }
+.sum-card-cities h2, .sum-card-places h2, .sum-card-routes h2 { margin-bottom: 4px; }
+.sum-card-cities .sum-note, .sum-card-places .sum-note, .sum-card-routes .sum-note { margin: 0 0 8px; }
 .sum-card-longest { background: linear-gradient(135deg, #7209b7, #f72585); }
 .sum-card-monthly { background: linear-gradient(135deg, #2ec4b6, #011627); }
 .sum-card-airline { background: linear-gradient(135deg, #118ab2, #073b4c); }
