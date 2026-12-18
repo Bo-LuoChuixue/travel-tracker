@@ -126,8 +126,8 @@ body {
 .sum-month-bars { display: flex; gap: 6px; align-items: flex-end; padding-top: 6px; }
 .sum-month-bar { flex: 1; display: flex; flex-direction: column; align-items: center; gap: 4px; min-width: 0; }
 .sum-month-bar i { display: block; width: 100%; max-width: 24px; border-radius: 4px 4px 0 0; background: rgba(255, 255, 255, 0.55); }
-.sum-month-bar span { font-size: 11px; color: rgba(255, 255, 255, 0.75); }
-.sum-month-bar b { font-size: 12px; }
+.sum-month-bar span { font-size: 11px; color: rgba(255, 255, 255, 0.75); white-space: nowrap; }
+.sum-month-bar b { font-size: 12px; white-space: nowrap; }
 
 /* 底部 */
 .sum-footer {

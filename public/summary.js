@@ -70,29 +70,29 @@
     $('sum-flight-time').textContent = fmtMinutes(s.flightMinutes);
     $('sum-train-time').textContent = fmtMinutes(s.trainMinutes);
 
-    // 去过的地方 Top 5
-    const places = $('sum-places');
-    places.innerHTML = '';
-    if (s.topPlaces && s.topPlaces.length) {
-      s.topPlaces.forEach((p, i) => {
+    // 去过的车站 Top 5
+    const stations = $('sum-stations');
+    stations.innerHTML = '';
+    if (s.topStations && s.topStations.length) {
+      s.topStations.forEach((p, i) => {
         const li = document.createElement('li');
         li.innerHTML = `<span class="sum-rank-name">${i + 1}. ${escapeHtml(p.name)}</span><span class="sum-rank-count">${p.count} 次</span>`;
-        places.appendChild(li);
+        stations.appendChild(li);
       });
     } else {
-      places.innerHTML = '<li class="sum-empty">这一年还没有去过的地方</li>';
+      stations.innerHTML = '<li class="sum-empty">这一年还没有去过的车站</li>';
     }
-    // 最常走的航线 Top 5
-    const routes = $('sum-routes');
-    routes.innerHTML = '';
-    if (s.topRoutes && s.topRoutes.length) {
-      s.topRoutes.forEach((r, i) => {
+    // 去过的机场 Top 5
+    const airports = $('sum-airports');
+    airports.innerHTML = '';
+    if (s.topAirports && s.topAirports.length) {
+      s.topAirports.forEach((p, i) => {
         const li = document.createElement('li');
-        li.innerHTML = `<span class="sum-rank-name">${i + 1}. ${escapeHtml(r.dep)} → ${escapeHtml(r.arr)}</span><span class="sum-rank-count">${r.count} 次</span>`;
-        routes.appendChild(li);
+        li.innerHTML = `<span class="sum-rank-name">${i + 1}. ${escapeHtml(p.name)}</span><span class="sum-rank-count">${p.count} 次</span>`;
+        airports.appendChild(li);
       });
     } else {
-      routes.innerHTML = '<li class="sum-empty">这一年还没有走过的航线</li>';
+      airports.innerHTML = '<li class="sum-empty">这一年还没有去过的机场</li>';
     }
     // 最长航程
     if (s.longestFlight) {

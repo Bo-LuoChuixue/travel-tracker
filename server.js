@@ -948,32 +948,27 @@ function computeYearlySummary(db, userId, year) {
     if (t.type === 'flight') flightMinutes += m;
     else if (t.type === 'train') trainMinutes += m;
   }
-  // 去过的地方：出发 + 到达合并计数
+  // 去过的地方总数（placeCount 用）：出发 + 到达合并计数
+  // 去过的车站 / 机场：按行程类型分开，出发 + 到达合并计数
   const placeCounts = {};
+  const stationCounts = {};
+  const airportCounts = {};
   for (const t of rows) {
+    const bucket = t.type === 'train' ? stationCounts : t.type === 'flight' ? airportCounts : null;
     for (const name of [t.dep_name, t.arr_name]) {
       const n = String(name || '').trim();
       if (!n) continue;
       placeCounts[n] = (placeCounts[n] || 0) + 1;
+      if (bucket) bucket[n] = (bucket[n] || 0) + 1;
     }
   }
-  const topPlaces = Object.entries(placeCounts)
-    .map(([name, count]) => ({ name, count }))
-    .sort((a, b) => b.count - a.count || a.name.localeCompare(b.name, 'zh-CN'))
-    .slice(0, 5);
-  // 最常走的航线：出发 → 到达组合计数
-  const routeMap = {};
-  for (const t of rows) {
-    const dep = String(t.dep_name || '').trim();
-    const arr = String(t.arr_name || '').trim();
-    if (!dep || !arr) continue;
-    const key = dep + ' → ' + arr;
-    if (!routeMap[key]) routeMap[key] = { dep, arr, count: 0 };
-    routeMap[key].count += 1;
-  }
-  const topRoutes = Object.values(routeMap)
-    .sort((a, b) => b.count - a.count)
-    .slice(0, 5);
+  const topOf = (counts) =>
+    Object.entries(counts)
+      .map(([name, count]) => ({ name, count }))
+      .sort((a, b) => b.count - a.count || a.name.localeCompare(b.name, 'zh-CN'))
+      .slice(0, 5);
+  const topStations = topOf(stationCounts);
+  const topAirports = topOf(airportCounts);
   // 最忙的月份：按 dep_time 的月份计数
   const monthCounts = {};
   for (const t of rows) {
@@ -1037,8 +1032,8 @@ function computeYearlySummary(db, userId, year) {
     totalMinutes: Math.round(flightMinutes + trainMinutes),
     flightMinutes: Math.round(flightMinutes),
     trainMinutes: Math.round(trainMinutes),
-    topPlaces,
-    topRoutes,
+    topStations,
+    topAirports,
     firstTrip: rows.length ? tripSummaryRow(rows[0]) : null,
     lastTrip: rows.length ? tripSummaryRow(rows[rows.length - 1]) : null,
     busiestMonth,
