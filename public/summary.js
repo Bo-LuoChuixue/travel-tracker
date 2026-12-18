@@ -102,13 +102,13 @@
       $('sum-longest').textContent = '—';
       $('sum-longest-note').textContent = '这一年没有航班';
     }
-    // 最早 / 最晚行程
-    $('sum-first').innerHTML = s.firstTrip
-      ? `<span class="sum-fl-label">最早一趟 · ${escapeHtml(fmtDateTime(s.firstTrip.depTime))}</span><span class="sum-fl-route">${escapeHtml(fmtTrip(s.firstTrip))}</span>`
-      : '<span class="sum-fl-label">最早一趟</span><span class="sum-fl-route">暂无行程</span>';
-    $('sum-last').innerHTML = s.lastTrip
-      ? `<span class="sum-fl-label">最晚一趟 · ${escapeHtml(fmtDateTime(s.lastTrip.depTime))}</span><span class="sum-fl-route">${escapeHtml(fmtTrip(s.lastTrip))}</span>`
-      : '<span class="sum-fl-label">最晚一趟</span><span class="sum-fl-route">暂无行程</span>';
+    // 最早 / 最晚出发（按出发钟点）
+    $('sum-earliest').innerHTML = s.earliestDepTrip
+      ? `<span class="sum-fl-label">最早出发 · ${escapeHtml(fmtDateTime(s.earliestDepTrip.depTime))}</span><span class="sum-fl-route">${escapeHtml(fmtTrip(s.earliestDepTrip))}</span>`
+      : '<span class="sum-fl-label">最早出发</span><span class="sum-fl-route">暂无行程</span>';
+    $('sum-latest').innerHTML = s.latestDepTrip
+      ? `<span class="sum-fl-label">最晚出发 · ${escapeHtml(fmtDateTime(s.latestDepTrip.depTime))}</span><span class="sum-fl-route">${escapeHtml(fmtTrip(s.latestDepTrip))}</span>`
+      : '<span class="sum-fl-label">最晚出发</span><span class="sum-fl-route">暂无行程</span>';
     // 最忙月份
     if (s.busiestMonth) {
       $('sum-month').textContent = `${s.busiestMonth.month} 月`;

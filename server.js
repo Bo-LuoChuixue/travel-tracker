@@ -1020,6 +1020,20 @@ function computeYearlySummary(db, userId, year) {
   if (f >= tr * 2 && f >= 5) persona = '空中飞人';
   else if (tr > f && tr >= 5) persona = '铁道迷';
   else if (total >= 20) persona = '旅行达人';
+  // 最早 / 最晚出发：按出发钟点（时:分:秒）比较，不看日期；没有钟点的行程不参与
+  const depClock = (t) => {
+    const m = String(t.dep_time || '').match(/[T ](\d{1,2}):(\d{2})(?::(\d{2}))?/);
+    if (!m) return null;
+    return Number(m[1]) * 3600 + Number(m[2]) * 60 + Number(m[3] || 0);
+  };
+  let earliestDep = null;
+  let latestDep = null;
+  for (const t of rows) {
+    const c = depClock(t);
+    if (c === null) continue;
+    if (!earliestDep || c < earliestDep.clock) earliestDep = { clock: c, trip: t };
+    if (!latestDep || c > latestDep.clock) latestDep = { clock: c, trip: t };
+  }
   return {
     year: Number(y),
     name: user ? (user.name || '') : '',
@@ -1034,8 +1048,8 @@ function computeYearlySummary(db, userId, year) {
     trainMinutes: Math.round(trainMinutes),
     topStations,
     topAirports,
-    firstTrip: rows.length ? tripSummaryRow(rows[0]) : null,
-    lastTrip: rows.length ? tripSummaryRow(rows[rows.length - 1]) : null,
+    earliestDepTrip: earliestDep ? tripSummaryRow(earliestDep.trip) : null,
+    latestDepTrip: latestDep ? tripSummaryRow(latestDep.trip) : null,
     busiestMonth,
     topAirline,
     placeCount: Object.keys(placeCounts).length,
